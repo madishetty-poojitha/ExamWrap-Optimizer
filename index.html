@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>ExamWrap | Professional Planner</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b0e1a;
+            --card: #161b2d;
+            --accent: #4facfe;
+            --glow: rgba(79, 172, 254, 0.3);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background: var(--bg);
+            color: white;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .app-container { width: 100%; max-width: 600px; padding: 40px 20px; }
+
+        .step-bar { display: flex; justify-content: space-between; margin-bottom: 50px; position: relative; }
+        
+        .step-circle {
+            width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--border);
+            display: flex; align-items: center; justify-content: center; background: var(--bg);
+            z-index: 2; transition: 0.3s; color: rgba(255,255,255,0.4);
+        }
+        .step-circle.active { border-color: var(--accent); color: white; box-shadow: 0 0 15px var(--glow); }
+        
+        .glass-card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-size: 2.5rem; letter-spacing: 4px; text-align: center; margin-bottom: 10px; }
+        
+        input {
+            width: 100%; background: rgba(0,0,0,0.2); border: 1px solid var(--border);
+            padding: 12px; border-radius: 10px; color: white; margin: 8px 0; box-sizing: border-box;
+        }
+        
+        .btn-next {
+            background: var(--accent); color: white; border: none; padding: 15px 30px;
+            border-radius: 12px; font-weight: bold; cursor: pointer; width: 100%; margin-top: 20px;
+            transition: 0.3s;
+        }
+        .btn-next:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        .sub-input-row {
+            display: flex; gap: 10px; align-items: center; margin-bottom: 10px;
+            padding: 10px; background: rgba(255,255,255,0.03); border-radius: 10px;
+        }
+
+        .plan-item {
+            display: flex; justify-content: space-between; padding: 15px;
+            border-left: 4px solid var(--accent); background: rgba(255,255,255,0.02);
+            margin-bottom: 8px; border-radius: 0 12px 12px 0; font-size: 0.9rem;
+        }
+        .rest-day { border-color: #ff4b2b; color: #ff4b2b; opacity: 0.8; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h1>EXAMWRAP</h1>
+    <p style="text-align: center; opacity: 0.6; margin-bottom: 40px;">Multi-Subject Optimization</p>
+
+    <div class="step-bar">
+        <div class="step-circle active" id="c1">01</div>
+        <div class="step-circle" id="c2">02</div>
+        <div class="step-circle" id="c3">03</div>
+    </div>
+
+    <div id="step1" class="glass-card">
+        <h3>📅 When is your exam?</h3>
+        <input type="date" id="examDate">
+        <button class="btn-next" onclick="goToStep(2)">Next: Add Subjects</button>
+    </div>
+
+    <div id="step2" class="glass-card hidden">
+        <h3>📚 Your 5 Subjects</h3>
+        <div id="subjectList">
+            <div class="sub-input-row"><input type="text" class="sub-name" placeholder="Subject 1"><input type="number" class="sub-unit" placeholder="Units" style="width: 80px;"></div>
+            <div class="sub-input-row"><input type="text" class="sub-name" placeholder="Subject 2"><input type="number" class="sub-unit" placeholder="Units" style="width: 80px;"></div>
+            <div class="sub-input-row"><input type="text" class="sub-name" placeholder="Subject 3"><input type="number" class="sub-unit" placeholder="Units" style="width: 80px;"></div>
+            <div class="sub-input-row"><input type="text" class="sub-name" placeholder="Subject 4"><input type="number" class="sub-unit" placeholder="Units" style="width: 80px;"></div>
+            <div class="sub-input-row"><input type="text" class="sub-name" placeholder="Subject 5"><input type="number" class="sub-unit" placeholder="Units" style="width: 80px;"></div>
+        </div>
+        <button class="btn-next" onclick="generateFinalPlan()">Generate Full Plan</button>
+    </div>
+
+    <div id="step3" class="hidden">
+        <div id="capture-area">
+            <div class="glass-card">
+                <h2 id="planHeader" style="text-align:center; color: var(--accent);">Your Roadmap</h2>
+                <div id="planContent"></div>
+            </div>
+        </div>
+        <button class="btn-next" onclick="downloadPlan()" style="background: #00d2ff;">Download Plan as Image</button>
+        <button class="btn-next" onclick="location.reload()" style="background: #333; margin-top: 10px;">Create New Plan</button>
+    </div>
+</div>
+
+<script>
+    let currentStep = 1;
+
+    function goToStep(step) {
+        document.getElementById(`step${currentStep}`).classList.add('hidden');
+        document.getElementById(`c${currentStep}`).classList.remove('active');
+        currentStep = step;
+        document.getElementById(`step${currentStep}`).classList.remove('hidden');
+        document.getElementById(`c${currentStep}`).classList.add('active');
+    }
+
+    function generateFinalPlan() {
+        const examDateVal = document.getElementById('examDate').value;
+        if (!examDateVal) { alert("Please select an exam date!"); return; }
+
+        const examDate = new Date(examDateVal);
+        const today = new Date();
+        const totalDaysUntilExam = Math.ceil((examDate - today) / (1000 * 60 * 60 * 24));
+        const studyDaysLimit = totalDaysUntilExam - 2; 
+
+        if (totalDaysUntilExam <= 2) {
+            alert("Please select a date at least 3 days away for revision space!");
+            return;
+        }
+
+        const names = document.querySelectorAll('.sub-name');
+        const units = document.querySelectorAll('.sub-unit');
+        let subjectData = [];
+
+        for (let i = 0; i < names.length; i++) {
+            if (names[i].value.trim() !== "") {
+                subjectData.push({
+                    name: names[i].value,
+                    maxUnits: parseInt(units[i].value) || 1,
+                    currentUnitTracker: 1
+                });
+            }
+        }
+
+        if (subjectData.length === 0) { alert("Please add at least one subject!"); return; }
+
+        let html = "";
+        let subjectPointer = 0;
+
+        for(let i = 1; i <= studyDaysLimit; i++) {
+            let d = new Date();
+            d.setDate(today.getDate() + i);
+            const dateStr = d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+
+            if(i % 6 === 0) { 
+                html += `<div class="plan-item rest-day"><span>${dateStr}</span><span>☕ Rest & Recharge</span></div>`;
+            } else {
+                let sub = subjectData[subjectPointer];
+                html += `<div class="plan-item"><span>${dateStr}</span><span>📖 ${sub.name} - Unit ${sub.currentUnitTracker}</span></div>`;
+                
+                sub.currentUnitTracker++;
+                if(sub.currentUnitTracker > sub.maxUnits) sub.currentUnitTracker = 1;
+                subjectPointer = (subjectPointer + 1) % subjectData.length;
+            }
+        }
+
+        document.getElementById('planContent').innerHTML = html;
+        goToStep(3);
+    }
+
+    function downloadPlan() {
+        const area = document.getElementById('capture-area');
+        html2canvas(area, { backgroundColor: "#0b0e1a", scale: 2 }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = 'ExamWrap-Plan.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        });
+    }
+</script>
+
+</body>
+</html>
